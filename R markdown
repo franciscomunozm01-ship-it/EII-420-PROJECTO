@@ -43,9 +43,32 @@ df_transaccional <- df_transaccional %>%
 
 print("Estructura de la Muestra Transaccional Inicial:")
 print(head(df_transaccional))
-
 # ==============================================================================
-# 3. PIPELINE DE TRANSFORMACIÓN Y NORMALIZACIÓN
+# 3. ANÁLISIS EXPLORATORIO DE DATOS 
+# ==============================================================================
+
+# 1. Identificación numérica de los momentos de mayor saturación (Top 5 semanas)
+top_saturacion <- df_transaccional %>%
+  mutate(Anio = year(Fecha), Semana = isoweek(Fecha)) %>%
+  group_by(Anio, Semana, Fruta) %>%
+  summarise(Total_Bins = sum(Bins), .groups = 'drop') %>%
+  arrange(desc(Total_Bins)) %>%
+  head(5)
+
+print("Top 5 semanas con mayor saturación de Bines:")
+print(top_saturacion)
+
+# 2. Detección visual del comportamiento anómalo (Saturación)
+ggplot(df_transaccional, aes(x = Fecha, y = Bins, color = Fruta)) +
+  geom_line(alpha = 0.6) +
+  labs(
+    title = "Detección de Saturación de Bines (2023 - 2025)",
+    x = "Línea de Tiempo",
+    y = "Cantidad de Bines Diarios"
+  ) +
+  theme_minimal()
+# ==============================================================================
+# 4. PIPELINE DE TRANSFORMACIÓN Y NORMALIZACIÓN
 # ==============================================================================
 # Agregación por ventanas semanales
 df_semanal <- df_transaccional %>%
@@ -69,7 +92,7 @@ scaler <- preProcess(df_features %>% select(Lag_1, Lag_2, Lag_4), method = "rang
 df_normalized <- predict(scaler, df_features)
 
 # ==============================================================================
-# 4. PARTICIÓN SEGÚN LÍNEA TEMPORAL SECUENCIAL
+# 5. PARTICIÓN SEGÚN LÍNEA TEMPORAL SECUENCIAL
 # ==============================================================================
 n_total <- nrow(df_normalized)
 n_train <- round(n_total * 0.70)
@@ -80,7 +103,7 @@ val_set   <- df_normalized[(n_train + 1):(n_train + n_val), ]
 test_set  <- df_normalized[(n_train + n_val + 1):n_total, ]
 
 # ==============================================================================
-# 5. AJUSTE Y EVALUACIÓN EN EL CONJUNTO DE VALIDACIÓN
+# 6. AJUSTE Y EVALUACIÓN EN EL CONJUNTO DE VALIDACIÓN
 # ==============================================================================
 # 5.1 Evaluación del Modelo Naive
 naive_pred <- val_set$Lag_1
@@ -123,7 +146,7 @@ val_preds_knn <- predict(modelo_knn, newdata = val_set)
 mae_knn  <- Metrics::mae(val_set$Total_Kg, val_preds_knn)
 rmse_knn <- Metrics::rmse(val_set$Total_Kg, val_preds_knn)
 # ==============================================================================
-# 6. DESPLIEGUE DE MÉTRICAS EN CONSOLA Y IMPORTANCIA DE ATRIBUTOS
+# 7. DESPLIEGUE DE MÉTRICAS EN CONSOLA Y IMPORTANCIA DE ATRIBUTOS
 # ==============================================================================
 cat("\n======================================================\n")
 cat("          RESULTADOS OBTENIDOS EN VALIDACIÓN            ")
@@ -140,7 +163,7 @@ print(summary(modelo_ols)$coefficients)
 cat("\nEl análisis confirma que la señal predictiva con mayor peso es la semana previa (Lag 1).\n")
 
 # ==============================================================================
-# 7. INFERENCIA Y EVALUACIÓN FINAL DE DESEMPEÑO (TEST SET)
+# 8. INFERENCIA Y EVALUACIÓN FINAL DE DESEMPEÑO (TEST SET)
 # ==============================================================================
 test_preds_ols <- predict(modelo_ols, newdata = test_set)
 test_preds_knn <- predict(modelo_knn, newdata = test_set)
